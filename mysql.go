@@ -12,13 +12,13 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"gorm.io/gorm"
-	"gorm.io/gorm/callbacks"
-	"gorm.io/gorm/clause"
-	"gorm.io/gorm/logger"
-	"gorm.io/gorm/migrator"
-	"gorm.io/gorm/schema"
-	"gorm.io/gorm/utils"
+	"github.com/ormy-go/ormy"
+	"github.com/ormy-go/ormy/callbacks"
+	"github.com/ormy-go/ormy/clause"
+	"github.com/ormy-go/ormy/logger"
+	"github.com/ormy-go/ormy/migrator"
+	"github.com/ormy-go/ormy/schema"
+	"github.com/ormy-go/ormy/utils"
 )
 
 const (
@@ -32,7 +32,7 @@ type Config struct {
 	ServerVersion                 string
 	DSN                           string
 	DSNConfig                     *mysql.Config
-	Conn                          gorm.ConnPool
+	Conn                          ormy.ConnPool
 	SkipInitializeWithVersion     bool
 	DefaultStringSize             uint
 	DefaultDatetimePrecision      *int
@@ -66,12 +66,12 @@ var (
 	defaultDatetimePrecision = 3
 )
 
-func Open(dsn string) gorm.Dialector {
+func Open(dsn string) ormy.Dialector {
 	dsnConf, _ := mysql.ParseDSN(dsn)
 	return &Dialector{Config: &Config{DSN: dsn, DSNConfig: dsnConf}}
 }
 
-func New(config Config) gorm.Dialector {
+func New(config Config) ormy.Dialector {
 	switch {
 	case config.DSN == "" && config.DSNConfig != nil:
 		config.DSN = config.DSNConfig.FormatDSN()
@@ -93,7 +93,7 @@ func (dialector Dialector) NowFunc(n int) func() time.Time {
 	}
 }
 
-func (dialector Dialector) Apply(config *gorm.Config) error {
+func (dialector Dialector) Apply(config *ormy.Config) error {
 	if config.NowFunc != nil {
 		return nil
 	}
@@ -107,7 +107,7 @@ func (dialector Dialector) Apply(config *gorm.Config) error {
 	return nil
 }
 
-func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
+func (dialector Dialector) Initialize(db *ormy.DB) (err error) {
 	if dialector.DriverName == "" {
 		dialector.DriverName = DefaultDriverName
 	}
@@ -212,7 +212,7 @@ func (dialector Dialector) ClauseBuilders() map[string]clause.ClauseBuilder {
 
 			builder.WriteString("ON DUPLICATE KEY UPDATE ")
 			if len(onConflict.DoUpdates) == 0 {
-				if s := builder.(*gorm.Statement).Schema; s != nil {
+				if s := builder.(*ormy.Statement).Schema; s != nil {
 					var column clause.Column
 					onConflict.DoNothing = false
 
@@ -226,7 +226,7 @@ func (dialector Dialector) ClauseBuilders() map[string]clause.ClauseBuilder {
 						onConflict.DoUpdates = []clause.Assignment{{Column: column, Value: column}}
 					}
 
-					builder.(*gorm.Statement).AddClause(onConflict)
+					builder.(*ormy.Statement).AddClause(onConflict)
 				}
 			}
 
@@ -273,7 +273,7 @@ func (dialector Dialector) DefaultValueOf(field *schema.Field) clause.Expression
 	return clause.Expr{SQL: "DEFAULT"}
 }
 
-func (dialector Dialector) Migrator(db *gorm.DB) gorm.Migrator {
+func (dialector Dialector) Migrator(db *ormy.DB) ormy.Migrator {
 	return Migrator{
 		Migrator: migrator.Migrator{
 			Config: migrator.Config{
@@ -285,7 +285,7 @@ func (dialector Dialector) Migrator(db *gorm.DB) gorm.Migrator {
 	}
 }
 
-func (dialector Dialector) BindVarTo(writer clause.Writer, stmt *gorm.Statement, v interface{}) {
+func (dialector Dialector) BindVarTo(writer clause.Writer, stmt *ormy.Statement, v interface{}) {
 	writer.WriteByte('?')
 }
 
@@ -505,11 +505,11 @@ func (dialector Dialector) getSchemaCustomType(field *schema.Field) string {
 	return sqlType
 }
 
-func (dialector Dialector) SavePoint(tx *gorm.DB, name string) error {
+func (dialector Dialector) SavePoint(tx *ormy.DB, name string) error {
 	return tx.Exec("SAVEPOINT " + name).Error
 }
 
-func (dialector Dialector) RollbackTo(tx *gorm.DB, name string) error {
+func (dialector Dialector) RollbackTo(tx *ormy.DB, name string) error {
 	return tx.Exec("ROLLBACK TO SAVEPOINT " + name).Error
 }
 

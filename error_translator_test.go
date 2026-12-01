@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"gorm.io/gorm"
+	"github.com/ormy-go/ormy"
 
 	"github.com/go-sql-driver/mysql"
 )
@@ -27,17 +27,17 @@ func TestDialector_Translate(t *testing.T) {
 		{
 			name: "it should translate error to ErrDuplicatedKey when the error number is 1062",
 			args: args{err: &mysql.MySQLError{Number: uint16(1062)}},
-			want: gorm.ErrDuplicatedKey,
+			want: ormy.ErrDuplicatedKey,
 		},
 		{
 			name: "it should translate error to ErrForeignKeyViolated when the error number is 1451",
 			args: args{err: &mysql.MySQLError{Number: uint16(1451)}},
-			want: gorm.ErrForeignKeyViolated,
+			want: ormy.ErrForeignKeyViolated,
 		},
 		{
 			name: "it should translate error to ErrForeignKeyViolated when the error number is 1452",
 			args: args{err: &mysql.MySQLError{Number: uint16(1452)}},
-			want: gorm.ErrForeignKeyViolated,
+			want: ormy.ErrForeignKeyViolated,
 		},
 		{
 			name: "it should not translate the error when the error number is not registered in translated error codes",

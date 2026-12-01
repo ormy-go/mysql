@@ -24,6 +24,19 @@ jobs:
     - name: Check out code into the Go module directory
       uses: actions/checkout@v7
 
+    - name: Clone ormy next to this repo (go.mod replaces it with ../ormy)
+      env:
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+        ORMY_CI_TOKEN: ${{ secrets.ORMY_CI_TOKEN }} # only needed while the repos are private
+      run: |
+        base=https://github.com/ormy-go
+        if [ -n "$ORMY_CI_TOKEN" ]; then base="https://x-access-token:$ORMY_CI_TOKEN@github.com/ormy-go"; fi
+        if git ls-remote --exit-code --heads "$base/ormy.git" "$BRANCH" >/dev/null 2>&1; then
+          git clone --quiet --depth 1 --branch "$BRANCH" "$base/ormy.git" ../ormy
+        else
+          git clone --quiet --depth 1 "$base/ormy.git" ../ormy
+        fi
+
       # Run build of the application
     - name: Run build
       run: go build .
