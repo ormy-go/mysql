@@ -199,6 +199,8 @@ const (
 	ClauseValues = "VALUES"
 	// ClauseFor for clause.ClauseBuilder FOR key
 	ClauseFor = "FOR"
+	// ClauseLimit for clause.ClauseBuilder LIMIT key
+	ClauseLimit = "LIMIT"
 )
 
 func (dialector Dialector) ClauseBuilders() map[string]clause.ClauseBuilder {
@@ -246,6 +248,17 @@ func (dialector Dialector) ClauseBuilders() map[string]clause.ClauseBuilder {
 					builder.AddVar(builder, assignment.Value)
 				}
 			}
+		},
+		ClauseLimit: func(c clause.Clause, builder clause.Builder) {
+			limit, ok := c.Expression.(clause.Limit)
+			if !ok || limit.Offset <= 0 || (limit.Limit != nil && *limit.Limit >= 0) {
+				c.Build(builder)
+				return
+			}
+			// MySQL requires a LIMIT before OFFSET; the manual's way to
+			// say "no limit" is the largest unsigned BIGINT value.
+			builder.WriteString("LIMIT 18446744073709551615 OFFSET ")
+			builder.AddVar(builder, limit.Offset)
 		},
 		ClauseValues: func(c clause.Clause, builder clause.Builder) {
 			if values, ok := c.Expression.(clause.Values); ok && len(values.Columns) == 0 {

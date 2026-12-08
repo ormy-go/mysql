@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/go-sql-driver/mysql"
+
+	"github.com/ormy-go/ormy/clause"
 )
 
 func TestNew(t *testing.T) {
@@ -95,5 +97,58 @@ func TestCheckVersion(t *testing.T) {
 		if !checkVersion(k, v) || checkVersion(v, k) {
 			t.Fatalf("returns %v when comparing %v, %v", checkVersion(k, v), k, v)
 		}
+	}
+}
+
+type limitTestBuilder struct {
+	bytes.Buffer
+	vars []interface{}
+}
+
+func (b *limitTestBuilder) WriteQuoted(field interface{}) {}
+func (b *limitTestBuilder) AddVar(writer clause.Writer, vars ...interface{}) {
+	for _, v := range vars {
+		b.vars = append(b.vars, v)
+		writer.WriteString("?")
+	}
+}
+func (b *limitTestBuilder) AddError(err error) error { return err }
+
+func TestClauseBuilders_LimitOffsetWithoutLimit(t *testing.T) {
+	dialector := &Dialector{Config: &Config{}}
+	builders := dialector.ClauseBuilders()
+	build, ok := builders[ClauseLimit]
+	if !ok {
+		t.Fatal("no LIMIT clause builder registered")
+	}
+	limit := 10
+	tests := []struct {
+		name string
+		expr clause.Limit
+		want string
+		vars []interface{}
+	}{
+		{"offset without limit", clause.Limit{Offset: 3}, "LIMIT 18446744073709551615 OFFSET ?", []interface{}{3}},
+		{"limit and offset", clause.Limit{Limit: &limit, Offset: 3}, "LIMIT ? OFFSET ?", []interface{}{10, 3}},
+		{"limit only", clause.Limit{Limit: &limit}, "LIMIT ?", []interface{}{10}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			b := &limitTestBuilder{}
+			c := clause.Clause{Name: "LIMIT"}
+			tc.expr.MergeClause(&c)
+			build(c, b)
+			if b.String() != tc.want {
+				t.Errorf("got %q, want %q", b.String(), tc.want)
+			}
+			if len(b.vars) != len(tc.vars) {
+				t.Fatalf("got vars %v, want %v", b.vars, tc.vars)
+			}
+			for i := range tc.vars {
+				if b.vars[i] != tc.vars[i] {
+					t.Errorf("var %d: got %v, want %v", i, b.vars[i], tc.vars[i])
+				}
+			}
+		})
 	}
 }
