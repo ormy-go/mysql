@@ -203,6 +203,37 @@ const (
 	ClauseLimit = "LIMIT"
 )
 
+// MySQL rejects an assignment to the auto-increment column when two rows
+// in the same insert collide (error 1869).
+func doNothingColumn(s *schema.Schema) string {
+	if pk := s.PrioritizedPrimaryField; pk != nil && !pk.AutoIncrement {
+		return pk.DBName
+	}
+	var createOnly string
+	for _, name := range s.DBNames {
+		field := s.FieldsByDBName[name]
+		if field.AutoIncrement {
+			continue
+		}
+		if field.Updatable {
+			return name
+		}
+		if field.Creatable {
+			createOnly = name
+		}
+	}
+	if createOnly != "" {
+		return createOnly
+	}
+	if s.PrioritizedPrimaryField != nil {
+		return s.PrioritizedPrimaryField.DBName
+	}
+	if len(s.DBNames) > 0 {
+		return s.DBNames[0]
+	}
+	return ""
+}
+
 func (dialector Dialector) ClauseBuilders() map[string]clause.ClauseBuilder {
 	clauseBuilders := map[string]clause.ClauseBuilder{
 		ClauseOnConflict: func(c clause.Clause, builder clause.Builder) {
@@ -215,15 +246,8 @@ func (dialector Dialector) ClauseBuilders() map[string]clause.ClauseBuilder {
 			builder.WriteString("ON DUPLICATE KEY UPDATE ")
 			if len(onConflict.DoUpdates) == 0 {
 				if s := builder.(*ormy.Statement).Schema; s != nil {
-					var column clause.Column
+					column := clause.Column{Name: doNothingColumn(s)}
 					onConflict.DoNothing = false
-
-					if s.PrioritizedPrimaryField != nil {
-						column = clause.Column{Name: s.PrioritizedPrimaryField.DBName}
-					} else if len(s.DBNames) > 0 {
-						column = clause.Column{Name: s.DBNames[0]}
-					}
-
 					if column.Name != "" {
 						onConflict.DoUpdates = []clause.Assignment{{Column: column, Value: column}}
 					}
